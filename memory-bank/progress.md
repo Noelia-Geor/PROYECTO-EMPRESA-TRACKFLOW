@@ -20,6 +20,12 @@ Módulos del backoffice:
 
 En el estado comprobado para este hito, `uis/`, `services/` y `docs/` contienen sus README, pero no hay apps ni servicios implementados en esas carpetas. `CONTEXT.md` ya contiene el briefing de TrackFlow. Fuentes: [CONTEXT.md](../CONTEXT.md), [uis/README.es.md](../uis/README.es.md), [services/README.es.md](../services/README.es.md) y [README.es.md](../README.es.md).
 
+## Hito TypeScript de automatización (28/12)
+
+La rama `feature/domain-models` contiene modelos, colecciones, búsquedas, transformaciones y validaciones en `scripts/src/`. La compilación, el lint y una suite de 5 pruebas basadas en `node:test` pasan. Se corrigió la búsqueda binaria por propiedades numéricas y de texto, la validación de tamaños de fragmento y percentiles, y el formato de email de contratos. Se añadió una prueba reproducible para casos vacíos, duplicados, no encontrados y datos incompletos.
+
+El Codespace entró en recuperación porque un contenedor existente intentaba arrancar con el usuario `codespace`, que ya no estaba disponible en su archivo passwd. GitHub creó un contenedor de recuperación Alpine; se restauró Node/npm y se ajustó `remoteUser` a `vscode` en `.devcontainer/devcontainer.json` para evitar el mismo fallo en el arranque normal.
+
 ## Próximos pasos del hito
 
 1. Crear `uis/backoffice` como aplicación independiente con Vite, React, TypeScript y Tailwind, usando npm.
