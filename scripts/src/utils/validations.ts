@@ -31,7 +31,10 @@ export function validateClientContract(client: Client): ValidationResult {
     errors.push("Client country must be USA or Spain");
   }
 
-  if (!client.contactEmail || !client.contactEmail.includes("@")) {
+  if (
+    !client.contactEmail ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(client.contactEmail)
+  ) {
     errors.push("Client email must be valid");
   }
 

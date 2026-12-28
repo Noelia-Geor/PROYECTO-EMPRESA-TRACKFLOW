@@ -33,6 +33,10 @@ Estos acuerdos forman parte de la solicitud de este hito y todavía no aparecen 
 - Se usará npm como gestor de paquetes porque pnpm está roto en el Codespace.
 - Las interfaces se construirán primero en español como idioma base; [CONTEXT.md](../CONTEXT.md) recomienda comenzar el soporte multiidioma con un idioma base.
 
+### Recuperación del Codespace (28/12)
+
+La configuración `.devcontainer/devcontainer.json` usa `vscode` como `remoteUser` después de detectar que un contenedor persistente no podía resolver el usuario `codespace`. El contenedor base de Codespaces debe reconstruirse para aplicar el cambio; si GitHub vuelve a mostrar recuperación, usa “Rebuild Container” desde VS Code.
+
 ## Identidad visual
 
 `CONTEXT.md` no define una identidad visual. Se elige **Etiqueta de envío**, inspirada en las etiquetas y la señalización de almacén para que TrackFlow se reconozca como empresa logística.

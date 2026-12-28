@@ -9,8 +9,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
-    "lint": "oxlint",
-    "test": "node --test dist/**/*.test.js"
+    "lint": "oxlint src",
+    "test": "node --test \"dist/**/*.test.js\""
   },
   "keywords": [
     "trackflow",

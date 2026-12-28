@@ -132,7 +132,9 @@ export function groupByObject<T, K extends string | number>(
  * @returns Array of chunks
  */
 export function chunk<T>(array: T[], size: number): T[][] {
-  if (size <= 0) throw new Error("Chunk size must be positive");
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new Error("Chunk size must be a positive integer");
+  }
   const chunks: T[][] = [];
   for (let i = 0; i < array.length; i += size) {
     chunks.push(array.slice(i, i + size));

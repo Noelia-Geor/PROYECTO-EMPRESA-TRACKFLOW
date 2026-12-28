@@ -197,7 +197,7 @@ export function percentile<T>(
   keyFn: (item: T) => number
 ): number | undefined {
   if (array.length === 0) return undefined;
-  if (percentile < 0 || percentile > 100) {
+  if (!Number.isFinite(percentile) || percentile < 0 || percentile > 100) {
     throw new Error("Percentile must be between 0 and 100");
   }
 

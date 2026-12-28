@@ -140,11 +140,18 @@ export function binarySearchByNumber<T>(
   target: number,
   keyFn: (item: T) => number
 ): number {
-  return binarySearch(array, { _target: target }, (a, b) => {
-    const targetVal = "_target" in a ? a._target : keyFn(a);
-    const itemVal = keyFn(b);
-    return targetVal - itemVal;
-  });
+  let left = 0;
+  let right = array.length - 1;
+
+  while (left <= right) {
+    const mid = Math.floor((left + right) / 2);
+    const value = keyFn(array[mid]);
+    if (target === value) return mid;
+    if (target < value) right = mid - 1;
+    else left = mid + 1;
+  }
+
+  return -(left + 1);
 }
 
 /**
@@ -163,11 +170,18 @@ export function binarySearchByString<T>(
   target: string,
   keyFn: (item: T) => string
 ): number {
-  return binarySearch(array, { _target: target }, (a, b) => {
-    const targetVal = "_target" in a ? a._target : keyFn(a);
-    const itemVal = keyFn(b);
-    return String(targetVal).localeCompare(String(itemVal));
-  });
+  let left = 0;
+  let right = array.length - 1;
+
+  while (left <= right) {
+    const mid = Math.floor((left + right) / 2);
+    const comparison = target.localeCompare(keyFn(array[mid]));
+    if (comparison === 0) return mid;
+    if (comparison < 0) right = mid - 1;
+    else left = mid + 1;
+  }
+
+  return -(left + 1);
 }
 
 /**
