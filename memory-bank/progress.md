@@ -26,6 +26,8 @@ La rama `feature/domain-models` contiene modelos, colecciones, búsquedas, trans
 
 El Codespace entró en recuperación porque un contenedor existente intentaba arrancar con el usuario `codespace`, que ya no estaba disponible en su archivo passwd. GitHub creó un contenedor de recuperación Alpine; se restauró Node/npm y se ajustó `remoteUser` a `vscode` en `.devcontainer/devcontainer.json` para evitar el mismo fallo en el arranque normal.
 
+También se modernizó `scripts/tsconfig.json` sustituyendo la resolución obsoleta `node` por `Bundler` y eliminando opciones redundantes; VS Code ya no muestra errores en el archivo.
+
 ## Próximos pasos del hito
 
 1. Crear `uis/backoffice` como aplicación independiente con Vite, React, TypeScript y Tailwind, usando npm.
