@@ -1,0 +1,28 @@
+{
+  "name": "trackflow-domain-models",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Domain models, utilities and automation for TrackFlow logistics enterprise",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "oxlint",
+    "test": "node --test dist/**/*.test.js"
+  },
+  "keywords": [
+    "trackflow",
+    "logistics",
+    "domain-models",
+    "typescript"
+  ],
+  "author": "TrackFlow Tech",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "typescript": "^5.6.3",
+    "oxlint": "^0.5.0"
+  }
+}
