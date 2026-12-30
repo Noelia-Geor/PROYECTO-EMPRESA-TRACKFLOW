@@ -26,6 +26,12 @@ La rama `feature/domain-models` contiene modelos, colecciones, búsquedas, trans
 
 El Codespace entró en recuperación porque un contenedor existente intentaba arrancar con el usuario `codespace`, que ya no estaba disponible en su archivo passwd. GitHub creó un contenedor de recuperación Alpine; se restauró Node/npm y se ajustó `remoteUser` a `vscode` en `.devcontainer/devcontainer.json` para evitar el mismo fallo en el arranque normal.
 
+También se modernizó `scripts/tsconfig.json` sustituyendo la resolución obsoleta `node` por `Bundler` y eliminando opciones redundantes; VS Code ya no muestra errores en el archivo.
+
+## Auditoría del briefing exacto de TrackFlow (28/12)
+
+Se sustituyó la implementación previa por las entidades y funciones obligatorias del Hito 2: `Product`, `Shipment`, `Carrier`, `InventoryMovement`, filtros y búsquedas, puntuación y costes de transporte, agregaciones y validaciones. También se añadió `npm run typecheck` y una suite de pruebas con datos reales del briefing. La compilación, el typecheck, el lint y las 5 pruebas pasan.
+
 ## Próximos pasos del hito
 
 1. Crear `uis/backoffice` como aplicación independiente con Vite, React, TypeScript y Tailwind, usando npm.

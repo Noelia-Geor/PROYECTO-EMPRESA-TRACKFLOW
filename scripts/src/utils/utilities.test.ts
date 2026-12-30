@@ -1,158 +1,232 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type {
+  Carrier,
+  Product,
+  Shipment,
+} from "../types/models.js";
 import {
-  binarySearchByNumber,
-  binarySearchByString,
-  binarySearchNumber,
-  binarySearchString,
-  chunk,
-  findFirst,
-  groupBy,
-  linearSearch,
-  reverse,
-  sort,
-  sum,
-  average,
-  max,
-  min,
-  countBy,
-  percentile,
-  uniqueBy,
-  validateClientContract,
-  validateInventoryItem,
-  validateReturn,
+  binarySearchProductByWeight,
+  calculateAverageShipmentDistance,
+  calculateShippingCost,
+  calculateTotalInventoryValue,
+  countProductsByCategory,
+  filterLowStockProducts,
+  filterProductsByCategory,
+  filterProductsByWarehouse,
+  findProductBySKU,
+  findShipmentById,
+  findTopCarriers,
+  groupShipmentsByStatus,
+  scoreCarrierForShipment,
+  selectBestCarrier,
+  sortCarriersByReliability,
+  sortProductsByStock,
+  validateCarrier,
+  validateProduct,
   validateShipment,
 } from "../index.js";
-import type {
-  Client,
-  InventoryItem,
-  Return,
-  Shipment,
-} from "../index.js";
 
-test("collections filter safely and sorting does not mutate", () => {
-  const items = [{ id: 2, value: 20 }, { id: 1, value: 10 }, { id: 2, value: 30 }];
-  const sorted = sort(items, (a, b) => a.id - b.id);
+const products: Product[] = [
+  {
+    sku: "SHOE-BLK-42",
+    name: "Zapatillas Negras Running",
+    category: "Fashion",
+    weightKg: 0.8,
+    dimensions: { lengthCm: 35, widthCm: 22, heightCm: 12 },
+    warehouse: "Los Angeles",
+    stockQuantity: 45,
+    minStockThreshold: 20,
+    unitCostUSD: 35,
+    isFragile: false,
+    status: "Active",
+  },
+  {
+    sku: "LAPTOP-DELL-15",
+    name: "Laptop Dell 15 pulgadas",
+    category: "Electronics",
+    weightKg: 2.3,
+    dimensions: { lengthCm: 40, widthCm: 28, heightCm: 3 },
+    warehouse: "Zaragoza",
+    stockQuantity: 8,
+    minStockThreshold: 10,
+    unitCostUSD: 650,
+    isFragile: true,
+    status: "Low stock",
+  },
+  {
+    sku: "PERFUME-COCO-50",
+    name: "Perfume Coco 50ml",
+    category: "Cosmetics",
+    weightKg: 0.3,
+    dimensions: { lengthCm: 12, widthCm: 8, heightCm: 15 },
+    warehouse: "Los Angeles",
+    stockQuantity: 120,
+    minStockThreshold: 30,
+    unitCostUSD: 85,
+    isFragile: true,
+    status: "Active",
+  },
+];
 
-  assert.deepEqual(sorted.map((item) => item.id), [1, 2, 2]);
-  assert.deepEqual(items.map((item) => item.id), [2, 1, 2]);
-  assert.equal(findFirst(items, (item) => item.value === 30)?.id, 2);
-  assert.equal(findFirst([], () => true), undefined);
-  assert.equal(chunk([1, 2, 3], 2).length, 2);
-  assert.throws(() => chunk([1], 0), /positive integer/);
-  assert.throws(() => chunk([1], 1.5), /positive integer/);
-  assert.deepEqual(reverse([1, 2, 3]), [3, 2, 1]);
-});
+const carriers: Carrier[] = [
+  {
+    id: "CAR-UPS",
+    name: "UPS",
+    operatesIn: ["United States"],
+    baseRateUSD: 5,
+    ratePerKgUSD: 1.2,
+    ratePerKmUSD: 0.05,
+    avgDeliveryDays: 3,
+    onTimeRate: 88,
+    maxWeightKg: 30,
+    handlesFragile: true,
+    acceptsPriority: ["Standard", "Express"],
+  },
+  {
+    id: "CAR-SEUR",
+    name: "SEUR",
+    operatesIn: ["Spain"],
+    baseRateUSD: 6.5,
+    ratePerKgUSD: 1.5,
+    ratePerKmUSD: 0.08,
+    avgDeliveryDays: 2,
+    onTimeRate: 92,
+    maxWeightKg: 25,
+    handlesFragile: true,
+    acceptsPriority: ["Standard", "Express", "Same-day"],
+  },
+  {
+    id: "CAR-DHL",
+    name: "DHL Express",
+    operatesIn: ["United States", "Spain"],
+    baseRateUSD: 12,
+    ratePerKgUSD: 2,
+    ratePerKmUSD: 0.1,
+    avgDeliveryDays: 1,
+    onTimeRate: 95,
+    maxWeightKg: 50,
+    handlesFragile: true,
+    acceptsPriority: ["Express", "Same-day"],
+  },
+];
 
-test("collection grouping and duplicate removal handle repeated values", () => {
-  const items = [
-    { id: "a", category: "Spain" },
-    { id: "b", category: "USA" },
-    { id: "a", category: "Spain" },
-  ];
-  assert.equal(groupBy(items, (item) => item.category).get("Spain")?.length, 2);
-  assert.deepEqual(uniqueBy(items, (item) => item.id).map((item) => item.id), ["a", "b"]);
-});
-
-test("linear and binary searches handle empty, found and missing values", () => {
-  assert.equal(linearSearch([], () => true).found, false);
-  assert.deepEqual(linearSearch([3, 1, 3], (value) => value === 3), {
-    found: true,
-    item: 3,
-    index: 0,
-  });
-  assert.equal(binarySearchNumber([], 1), -1);
-  assert.equal(binarySearchNumber([1, 3, 5, 7], 5), 2);
-  assert.equal(binarySearchNumber([1, 3, 5, 7], 4), -3);
-  assert.equal(binarySearchString(["DHL", "FedEx", "UPS"], "FedEx"), 1);
-  assert.equal(binarySearchString(["DHL", "FedEx", "UPS"], "MRW"), -3);
-
-  const carriers = [
-    { name: "DHL", cost: 2 },
-    { name: "FedEx", cost: 4 },
-    { name: "UPS", cost: 6 },
-  ];
-  assert.equal(binarySearchByString(carriers, "FedEx", (item) => item.name), 1);
-  assert.equal(binarySearchByNumber(
-    carriers.map((item) => ({ cost: item.cost })),
-    6,
-    (item) => item.cost
-  ), 2);
-});
-
-test("transformations handle empty arrays, duplicates and limits", () => {
-  assert.equal(sum([], (item: number) => item), 0);
-  assert.equal(average([], (item: number) => item), undefined);
-  assert.equal(max([], (item: number) => item), undefined);
-  assert.equal(min([], (item: number) => item), undefined);
-  assert.equal(average([2, 4, 6], (item) => item), 4);
-  assert.equal(max([2, 4, 6], (item) => item), 6);
-  assert.equal(min([2, 4, 6], (item) => item), 2);
-
-  const values = [10, 20, 20, 30];
-  assert.deepEqual(countBy(values, (value) => value >= 20 ? "high" : "low"), {
-    low: 1,
-    high: 3,
-  });
-  assert.equal(percentile(values, 50, (value) => value), 20);
-  assert.equal(percentile<number>([], 50, (value) => value), undefined);
-  assert.throws(() => percentile(values, 101, (value) => value), /0 and 100/);
-  assert.throws(() => percentile(values, Number.NaN, (value) => value), /0 and 100/);
-});
-
-test("business validations reject incomplete and incoherent data", () => {
-  const client: Client = {
-    id: "client-1",
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: "2026-01-01T00:00:00Z",
-    name: "TrackFlow Client",
+const shipment: Shipment = {
+  id: "SH-2024-8821",
+  sku: "LAPTOP-DELL-15",
+  quantity: 1,
+  origin: "Zaragoza",
+  destination: {
+    city: "Madrid",
     country: "Spain",
-    contactEmail: "invalid",
-    returnRatePercentage: 101,
-    contractStartDate: "2026-02-01T00:00:00Z",
-    contractEndDate: "2026-01-01T00:00:00Z",
-  };
-  assert.equal(validateClientContract(client).valid, false);
+    postalCode: "28001",
+    distanceKm: 320,
+  },
+  priority: "Express",
+  declaredValueUSD: 650,
+  carrier: null,
+  status: "Pending",
+  createdAt: new Date("2024-03-15"),
+};
 
-  const inventory: InventoryItem = {
-    id: "inventory-1",
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: "2026-01-01T00:00:00Z",
-    skuId: "sku-1",
-    warehouseLocation: "Zaragoza",
-    quantity: 5,
-    reserved: 6,
-    available: 0,
-  };
-  assert.equal(validateInventoryItem(inventory).valid, false);
+test("collection operations filter and sort without mutating", () => {
+  assert.equal(filterProductsByWarehouse(products, "Los Angeles").length, 2);
+  assert.equal(filterProductsByCategory(products, "Electronics").length, 1);
+  assert.deepEqual(
+    filterLowStockProducts(products).map((product) => product.sku),
+    ["LAPTOP-DELL-15"]
+  );
 
-  const shipment: Shipment = {
-    id: "shipment-1",
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: "2026-01-01T00:00:00Z",
-    clientId: "client-1",
-    consumerId: "consumer-1",
-    items: [{ skuId: "sku-1", quantity: 0 }],
-    originWarehouse: "Zaragoza",
-    destinationCountry: "Spain",
-    destinationAddress: "",
-    status: "pending",
-  };
-  assert.equal(validateShipment(shipment).valid, false);
+  const original = products.map((product) => product.stockQuantity);
+  assert.deepEqual(
+    sortProductsByStock(products, "asc").map((product) => product.stockQuantity),
+    [8, 45, 120]
+  );
+  assert.deepEqual(products.map((product) => product.stockQuantity), original);
 
-  const returnRequest: Return = {
-    id: "return-1",
-    createdAt: "2026-01-01T00:00:00Z",
-    updatedAt: "2026-01-01T00:00:00Z",
-    shipmentId: "shipment-1",
-    consumerId: "consumer-1",
-    clientId: "client-1",
-    skuId: "sku-1",
+  assert.deepEqual(
+    sortCarriersByReliability(carriers, "desc").map((carrier) => carrier.name),
+    ["DHL Express", "SEUR", "UPS"]
+  );
+  assert.deepEqual(carriers.map((carrier) => carrier.name), ["UPS", "SEUR", "DHL Express"]);
+});
+
+test("search operations handle case, empty arrays and missing values", () => {
+  assert.equal(findProductBySKU(products, "laptop-dell-15")?.name, "Laptop Dell 15 pulgadas");
+  assert.equal(findProductBySKU(products, "missing"), null);
+  assert.equal(findShipmentById([shipment], "SH-2024-8821"), shipment);
+  assert.equal(findShipmentById([], "missing"), null);
+
+  const sorted = [...products].sort((left, right) => left.weightKg - right.weightKg);
+  assert.equal(binarySearchProductByWeight(sorted, 2.3), 2);
+  assert.equal(binarySearchProductByWeight(sorted, 4), -1);
+  assert.equal(binarySearchProductByWeight([], 1), -1);
+});
+
+test("shipping costs and carrier scoring use TrackFlow rules", () => {
+  const laptop = products[1];
+  const dhl = carriers[2];
+  assert.equal(calculateShippingCost(shipment, laptop, dhl), 63.18);
+  assert.equal(scoreCarrierForShipment(dhl, shipment, laptop), 98.5);
+  assert.equal(scoreCarrierForShipment(carriers[0], shipment, laptop), 76.4);
+
+  assert.deepEqual(
+    selectBestCarrier(carriers, shipment, laptop),
+    { carrier: carriers[0], score: 76.4, cost: 30.89 }
+  );
+  assert.equal(selectBestCarrier([], shipment, laptop), null);
+});
+
+test("reports aggregate inventory and shipments correctly", () => {
+  assert.equal(calculateTotalInventoryValue(products), 16975);
+  assert.equal(calculateAverageShipmentDistance([shipment]), 320);
+  assert.equal(calculateAverageShipmentDistance([]), 0);
+
+  const categories = countProductsByCategory(products);
+  assert.equal(categories.Fashion, 1);
+  assert.equal(categories.Electronics, 1);
+  assert.equal(categories.Cosmetics, 1);
+  assert.equal(categories.Home, 0);
+  assert.equal(categories.Other, 0);
+
+  const grouped = groupShipmentsByStatus([shipment]);
+  assert.equal(grouped.Pending.length, 1);
+  assert.equal(grouped.Assigned.length, 0);
+
+  assert.deepEqual(
+    findTopCarriers([
+      { ...shipment, carrier: "DHL" },
+      { ...shipment, carrier: "SEUR" },
+      { ...shipment, carrier: "DHL" },
+      { ...shipment, carrier: null },
+    ], 2),
+    [{ carrier: "DHL", count: 2 }, { carrier: "SEUR", count: 1 }]
+  );
+  assert.deepEqual(findTopCarriers([], 2), []);
+  assert.deepEqual(findTopCarriers([shipment], 0), []);
+});
+
+test("validations apply product, shipment and carrier limits", () => {
+  assert.equal(validateProduct(products[0]).valid, true);
+  assert.equal(validateProduct({
+    ...products[0],
+    sku: "",
+    weightKg: 101,
+    stockQuantity: -1,
+  }).valid, false);
+
+  assert.equal(validateShipment(shipment).valid, true);
+  assert.equal(validateShipment({
+    ...shipment,
     quantity: 0,
-    reason: "",
-    status: "inspected",
-    requestedAt: "2026-02-01T00:00:00Z",
-  };
-  assert.equal(validateReturn(returnRequest).valid, false);
+    destination: { ...shipment.destination, distanceKm: -1 },
+  }).valid, false);
+
+  assert.equal(validateCarrier(carriers[0]).valid, true);
+  assert.equal(validateCarrier({
+    ...carriers[0],
+    onTimeRate: 101,
+    operatesIn: [],
+  }).valid, false);
 });

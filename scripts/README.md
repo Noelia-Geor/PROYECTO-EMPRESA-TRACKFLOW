@@ -7,45 +7,20 @@ This folder contains **helper scripts** for the monorepo: development automation
 
 ## TrackFlow Domain Models Package
 
-Located at `scripts/src/`, this TypeScript package provides:
+Located at `scripts/src/`, this TypeScript package implements the milestone 2 context:
 
-### Domain Types (`src/types/models.ts`)
-Core entities for TrackFlow logistics:
-- **Shipment** — B2B client order through logistics pipeline
-- **Return** — Consumer return request and reverse logistics
-- **InventoryItem** — SKU quantities per warehouse (Los Angeles, Zaragoza)
-- **Client**, **Consumer**, **Operator**, **CarrierMetric**, **WarehouseOperation**
-- Enums: `Country`, `WarehouseLocation`, `ShipmentStatus`, `ReturnStatus`, `ProductCondition`, `Carrier`
-
-### Collection Utilities (`src/utils/collections.ts`)
-Functional array operations: filter, sort, groupBy, chunk, unique, reverse, take, skip, findFirst
-
-### Search Utilities (`src/utils/search.ts`)
-- **Linear search** — O(n) for unsorted arrays
-- **Binary search** — O(log n) for sorted arrays
-- Helpers: binarySearchNumber, binarySearchByString, linearSearchAll, findRange
-
-### Transformation Utilities (`src/utils/transformations.ts`)
-Aggregations and analytics:
-- Counts: `count`, `countBy`
-- Sums: `sum`, `sumBy`
-- Extrema: `max`, `maxItem`, `min`, `minItem`
-- Central tendency: `average`, `averageBy`, `percentile`
-- Indexing: `indexBy`, `frequency`
-
-### Business Validations (`src/utils/validations.ts`)
-Domain-specific rules:
-- `validateClientContract` — Dates, email, return rate (18–25% typical)
-- `validateShipment` — Items, locations, carrier assignment, status transitions
-- `validateReturn` — Linkage to shipment, status, product condition, dates
-- `validateInventoryItem` — Quantity constraints, low-stock alerts
-- `validateReturnToShipment` — Linking validation
+- `src/types/models.ts`: `Product`, `Shipment`, `Carrier`, `InventoryMovement`, dimensions and domain types.
+- `src/utils/collections.ts`: product and carrier filters and sorting without mutating input arrays.
+- `src/utils/search.ts`: linear SKU/ID search and binary search by weight.
+- `src/utils/transformations.ts`: shipping costs, carrier scoring, carrier selection and warehouse reports.
+- `src/utils/validations.ts`: product, shipment and carrier business validations.
 
 ### Build
 
 ```bash
 npm run build        # Compile TypeScript → dist/
 npm run dev          # Watch mode
+npm run typecheck    # Check types without emitting files
 npm run lint         # Run oxlint
 npm run test         # Run tests (node --test)
 ```
