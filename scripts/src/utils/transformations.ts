@@ -1,272 +1,143 @@
-/**
- * Data transformations: counts, sums, max, min, averages.
- * Useful for dashboards, reports, and logistics analytics.
- */
+import type {
+  Carrier,
+  Product,
+  ProductCategory,
+  Shipment,
+  ShipmentStatus,
+} from "../types/models.js";
 
-/**
- * Count items matching predicate
- * @param array Items to count
- * @param predicate Optional condition; if omitted counts all
- */
-export function count<T>(
-  array: T[],
-  predicate?: (item: T) => boolean
+export function calculateShippingCost(
+  shipment: Shipment,
+  product: Product,
+  carrier: Carrier
 ): number {
-  if (!predicate) return array.length;
-  return array.filter(predicate).length;
+  const baseCost =
+    carrier.baseRateUSD +
+    product.weightKg * carrier.ratePerKgUSD * shipment.quantity +
+    shipment.destination.distanceKm * carrier.ratePerKmUSD;
+
+  const priorityMultiplier =
+    shipment.priority === "Express"
+      ? 1.3
+      : shipment.priority === "Same-day"
+        ? 1.6
+        : 1;
+
+  return Math.round(baseCost * priorityMultiplier * 100) / 100;
 }
 
-/**
- * Count items by category (via key extractor)
- * @param array Items to count
- * @param keyFn Function extracting category key
- * @returns Object with counts per category
- */
-export function countBy<T, K extends string | number>(
-  array: T[],
-  keyFn: (item: T) => K
-): Record<K, number> {
-  const counts: Record<K, number> = {} as Record<K, number>;
-  for (const item of array) {
-    const key = keyFn(item);
-    counts[key] = (counts[key] || 0) + 1;
+export function scoreCarrierForShipment(
+  carrier: Carrier,
+  shipment: Shipment,
+  product: Product
+): number {
+  let score = 0;
+
+  if (carrier.operatesIn.includes(shipment.destination.country)) score += 20;
+  if (product.weightKg * shipment.quantity <= carrier.maxWeightKg) score += 20;
+  if (carrier.acceptsPriority.includes(shipment.priority)) score += 15;
+
+  if (!product.isFragile || carrier.handlesFragile) score += 15;
+
+  score += carrier.onTimeRate * 0.3;
+  return Math.round(score * 100) / 100;
+}
+
+export function selectBestCarrier(
+  carriers: Carrier[],
+  shipment: Shipment,
+  product: Product
+): { carrier: Carrier; score: number; cost: number } | null {
+  let best: { carrier: Carrier; score: number; cost: number } | null = null;
+
+  for (const carrier of carriers) {
+    const score = scoreCarrierForShipment(carrier, shipment, product);
+    if (score < 50) continue;
+
+    const candidate = {
+      carrier,
+      score,
+      cost: calculateShippingCost(shipment, product, carrier),
+    };
+    if (best === null || candidate.cost < best.cost) best = candidate;
+  }
+
+  return best;
+}
+
+export function countProductsByCategory(
+  products: Product[]
+): Record<ProductCategory, number> {
+  const categories: ProductCategory[] = [
+    "Fashion",
+    "Electronics",
+    "Cosmetics",
+    "Home",
+    "Other",
+  ];
+  const counts = Object.fromEntries(
+    categories.map((category) => [category, 0])
+  ) as Record<ProductCategory, number>;
+
+  for (const product of products) {
+    counts[product.category] += 1;
   }
   return counts;
 }
 
-/**
- * Sum numeric values
- * @param array Items to sum
- * @param keyFn Function extracting numeric value
- */
-export function sum<T>(
-  array: T[],
-  keyFn: (item: T) => number
+export function calculateTotalInventoryValue(products: Product[]): number {
+  const total = products.reduce(
+    (sum, product) => sum + product.stockQuantity * product.unitCostUSD,
+    0
+  );
+  return Math.round(total * 100) / 100;
+}
+
+export function calculateAverageShipmentDistance(
+  shipments: Shipment[]
 ): number {
-  return array.reduce((total, item) => total + keyFn(item), 0);
+  if (shipments.length === 0) return 0;
+  const total = shipments.reduce(
+    (sum, shipment) => sum + shipment.destination.distanceKm,
+    0
+  );
+  return Math.round((total / shipments.length) * 100) / 100;
 }
 
-/**
- * Sum numeric values by category
- * @param array Items to sum
- * @param categoryFn Function extracting category
- * @param valueFn Function extracting numeric value
- * @returns Object with sums per category
- */
-export function sumBy<T, K extends string | number>(
-  array: T[],
-  categoryFn: (item: T) => K,
-  valueFn: (item: T) => number
-): Record<K, number> {
-  const sums: Record<K, number> = {} as Record<K, number>;
-  for (const item of array) {
-    const category = categoryFn(item);
-    const value = valueFn(item);
-    sums[category] = (sums[category] || 0) + value;
+export function groupShipmentsByStatus(
+  shipments: Shipment[]
+): Record<ShipmentStatus, Shipment[]> {
+  const groups: Record<ShipmentStatus, Shipment[]> = {
+    Pending: [],
+    Assigned: [],
+    "In transit": [],
+    Delivered: [],
+    Failed: [],
+  };
+
+  for (const shipment of shipments) {
+    groups[shipment.status].push(shipment);
   }
-  return sums;
+  return groups;
 }
 
-/**
- * Find maximum value
- * @param array Items to search
- * @param keyFn Function extracting numeric value
- * @returns Maximum value or undefined if array empty
- */
-export function max<T>(
-  array: T[],
-  keyFn: (item: T) => number
-): number | undefined {
-  if (array.length === 0) return undefined;
-  return Math.max(...array.map(keyFn));
-}
+export function findTopCarriers(
+  shipments: Shipment[],
+  topN: number
+): Array<{ carrier: string; count: number }> {
+  if (!Number.isInteger(topN) || topN <= 0) return [];
 
-/**
- * Find maximum value and return item
- * @param array Items to search
- * @param keyFn Function extracting numeric value
- * @returns Item with maximum value or undefined
- */
-export function maxItem<T>(
-  array: T[],
-  keyFn: (item: T) => number
-): T | undefined {
-  if (array.length === 0) return undefined;
-  let maxVal = keyFn(array[0]);
-  let maxItem = array[0];
-  for (let i = 1; i < array.length; i++) {
-    const val = keyFn(array[i]);
-    if (val > maxVal) {
-      maxVal = val;
-      maxItem = array[i];
-    }
-  }
-  return maxItem;
-}
-
-/**
- * Find minimum value
- * @param array Items to search
- * @param keyFn Function extracting numeric value
- * @returns Minimum value or undefined if array empty
- */
-export function min<T>(
-  array: T[],
-  keyFn: (item: T) => number
-): number | undefined {
-  if (array.length === 0) return undefined;
-  return Math.min(...array.map(keyFn));
-}
-
-/**
- * Find minimum value and return item
- * @param array Items to search
- * @param keyFn Function extracting numeric value
- * @returns Item with minimum value or undefined
- */
-export function minItem<T>(
-  array: T[],
-  keyFn: (item: T) => number
-): T | undefined {
-  if (array.length === 0) return undefined;
-  let minVal = keyFn(array[0]);
-  let minItem = array[0];
-  for (let i = 1; i < array.length; i++) {
-    const val = keyFn(array[i]);
-    if (val < minVal) {
-      minVal = val;
-      minItem = array[i];
-    }
-  }
-  return minItem;
-}
-
-/**
- * Calculate average value
- * @param array Items to average
- * @param keyFn Function extracting numeric value
- * @returns Average or undefined if array empty
- */
-export function average<T>(
-  array: T[],
-  keyFn: (item: T) => number
-): number | undefined {
-  if (array.length === 0) return undefined;
-  return sum(array, keyFn) / array.length;
-}
-
-/**
- * Calculate average by category
- * @param array Items to average
- * @param categoryFn Function extracting category
- * @param valueFn Function extracting numeric value
- * @returns Object with averages per category
- */
-export function averageBy<T, K extends string | number>(
-  array: T[],
-  categoryFn: (item: T) => K,
-  valueFn: (item: T) => number
-): Record<K, number> {
-  const sums: Record<K, number> = {} as Record<K, number>;
-  const counts: Record<K, number> = {} as Record<K, number>;
-
-  for (const item of array) {
-    const category = categoryFn(item);
-    const value = valueFn(item);
-    sums[category] = (sums[category] || 0) + value;
-    counts[category] = (counts[category] || 0) + 1;
+  const usage = new Map<string, number>();
+  for (const shipment of shipments) {
+    if (shipment.carrier === null) continue;
+    usage.set(
+      shipment.carrier,
+      (usage.get(shipment.carrier) ?? 0) + 1
+    );
   }
 
-  const averages: Record<K, number> = {} as Record<K, number>;
-  for (const category in sums) {
-    averages[category] = sums[category] / counts[category];
-  }
-  return averages;
-}
-
-/**
- * Calculate percentile value
- * @param array Items to analyze
- * @param percentile Value 0-100
- * @param keyFn Function extracting numeric value
- * @returns Percentile value or undefined if array empty
- */
-export function percentile<T>(
-  array: T[],
-  percentile: number,
-  keyFn: (item: T) => number
-): number | undefined {
-  if (array.length === 0) return undefined;
-  if (!Number.isFinite(percentile) || percentile < 0 || percentile > 100) {
-    throw new Error("Percentile must be between 0 and 100");
-  }
-
-  const sorted = [...array]
-    .map((item) => keyFn(item))
-    .sort((a, b) => a - b);
-  const index = Math.ceil((percentile / 100) * sorted.length) - 1;
-  return sorted[Math.max(0, index)];
-}
-
-/**
- * Calculate frequency distribution
- * @param array Items to analyze
- * @param keyFn Function extracting value
- * @returns Map of value -> count
- */
-export function frequency<T, K extends string | number>(
-  array: T[],
-  keyFn: (item: T) => K
-): Map<K, number> {
-  const freq = new Map<K, number>();
-  for (const item of array) {
-    const key = keyFn(item);
-    freq.set(key, (freq.get(key) || 0) + 1);
-  }
-  return freq;
-}
-
-/**
- * Transform array to object indexed by key
- * @param array Items to index
- * @param keyFn Function extracting key
- * @returns Object with key -> item mapping
- */
-export function indexBy<T, K extends string | number>(
-  array: T[],
-  keyFn: (item: T) => K
-): Record<K, T> {
-  const index: Record<K, T> = {} as Record<K, T>;
-  for (const item of array) {
-    const key = keyFn(item);
-    index[key] = item;
-  }
-  return index;
-}
-
-/**
- * Map array to new array via transformation function
- * @param array Items to map
- * @param mapFn Transformation function
- * @returns New array with transformed items
- */
-export function map<T, R>(
-  array: T[],
-  mapFn: (item: T, index: number) => R
-): R[] {
-  return array.map(mapFn);
-}
-
-/**
- * Reduce array to single value
- * @param array Items to reduce
- * @param reduceFn Accumulator function
- * @param initialValue Starting value
- */
-export function reduce<T, R>(
-  array: T[],
-  reduceFn: (accumulator: R, item: T, index: number) => R,
-  initialValue: R
-): R {
-  return array.reduce(reduceFn, initialValue);
+  return [...usage.entries()]
+    .map(([carrier, count]) => ({ carrier, count }))
+    .sort((left, right) => right.count - left.count)
+    .slice(0, topN);
 }

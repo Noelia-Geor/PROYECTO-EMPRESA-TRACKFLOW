@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
     "test": "node --test \"dist/**/*.test.js\""
   },
